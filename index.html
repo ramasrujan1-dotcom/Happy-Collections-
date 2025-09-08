@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>THE FULL CART — Online Store</title>
+  <link rel="icon" href="logo.png" />
+  <style>
+    :root{--accent:#1f9a59;--muted:#666}
+    body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f7f7f8;color:#111}
+    .container{max-width:1100px;margin:32px auto;padding:0 16px}
+    header{display:flex;align-items:center;gap:16px;padding:12px 0}
+    header img{height:56px;width:56px;object-fit:contain;border-radius:8px}
+    .tagline{color:var(--muted);font-size:13px;margin-top:4px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:20px}
+    .card{background:white;border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(15,15,15,0.04)}
+    .price{font-weight:700}
+    .btn{background:var(--accent);color:white;border:none;padding:8px 10px;border-radius:10px;cursor:pointer}
+    .topbar{display:flex;gap:8px;align-items:center}
+    .search{padding:8px;border-radius:10px;border:1px solid #e5e7eb;min-width:220px}
+    .cart-btn{margin-left:auto;display:flex;gap:8px;align-items:center}
+    .cart-count{background:#111;color:white;padding:4px 8px;border-radius:999px;font-size:13px}
+    footer{text-align:center;color:var(--muted);margin:40px 0 24px}
+    .cart-modal{position:fixed;right:20px;bottom:20px;width:320px;background:white;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.12);padding:12px;display:none}
+    .cart-item{display:flex;gap:10px;align-items:center;border-bottom:1px solid #f1f1f1;padding:8px 0}
+    .cart-item img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="logo.png" alt="THE FULL CART logo" id="logo">
+      <div>
+        <div style="font-weight:800;font-size:18px">THE FULL CART</div>
+        <div class="tagline">Rustic · Minimalist · Modern</div>
+      </div>
+    </header>
+
+    <div class="topbar">
+      <input id="search" class="search" placeholder="Search products..." oninput="renderProducts()" />
+      <select id="category" onchange="renderProducts()">
+        <option value="All">All</option>
+        <option>Clothing</option>
+        <option>Accessories</option>
+        <option>Home</option>
+        <option>Gadgets</option>
+      </select>
+      <div class="cart-btn">
+        <button class="btn" onclick="toggleCart()">Cart 🛒</button>
+        <div id="cartCount" class="cart-count">0</div>
+      </div>
+    </div>
+
+    <section id="catalog" class="grid"></section>
+
+    <div id="empty" style="margin-top:24px;color:var(--muted)"></div>
+
+    <div class="cart-modal" id="cartModal" aria-hidden="true">
+      <h4>Cart</h4>
+      <div id="cartItems"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div style="font-weight:700">Total: <span id="total">₹0</span></div>
+        <button class="btn" onclick="checkout()">Checkout</button>
+      </div>
+    </div>
+
+    <footer>© 2025 THE FULL CART. All rights reserved.</footer>
+  </div>
+
+<script>
+const PRODUCTS = [
+  {id:'p1',title:'Classic Tee',price:799,category:'Clothing',img:''},
+  {id:'p2',title:'Everyday Tote',price:1199,category:'Accessories',img:''},
+  {id:'p3',title:'Aroma Candle',price:499,category:'Home',img:''},
+  {id:'p4',title:'Smart Band',price:2499,category:'Gadgets',img:''},
+  {id:'p5',title:'Throw Pillow',price:699,category:'Home',img:''},
+  {id:'p6',title:'Cap - Minimal Logo',price:599,category:'Accessories',img:''}
+];
+
+let CART = [];
+
+function formatINR(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n) }
+
+function renderProducts(){
+  const q = document.getElementById('search').value.toLowerCase();
+  const cat = document.getElementById('category').value;
+  const grid = document.getElementById('catalog');
+  grid.innerHTML = '';
+  let filtered = PRODUCTS.filter(p=>{
+    return (p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)) && (cat==='All'|| p.category===cat)
+  });
+  if(filtered.length===0){
+    document.getElementById('empty').textContent = 'No products found. Add your own products by editing the site files.';
+  } else {
+    document.getElementById('empty').textContent = '';
+  }
+  filtered.forEach(p=>{
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `
+      <div style="height:160px;background:#f3f3f5;border-radius:10px;display:grid;place-items:center;font-size:40px">🧾</div>
+      <div style="margin-top:8px">
+        <div style="font-weight:700">${p.title}</div>
+        <div style="color:var(--muted);margin:6px 0">${p.category}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="price">${formatINR(p.price)}</div>
+          <button class="btn" onclick="addToCart('${p.id}')">Add</button>
+        </div>
+      </div>
+    `;
+    grid.appendChild(div);
+  })
+}
+
+function addToCart(id){
+  const p = PRODUCTS.find(x=>x.id===id);
+  const found = CART.find(x=>x.id===id);
+  if(found) found.qty++;
+  else CART.push({...p,qty:1});
+  updateCartUI();
+  showCartBrief();
+}
+
+function updateCartUI(){
+  document.getElementById('cartCount').textContent = CART.reduce((s,it)=>s+it.qty,0);
+  const list = document.getElementById('cartItems');
+  list.innerHTML = '';
+  CART.forEach(it=>{
+    const row = document.createElement('div');
+    row.className = 'cart-item';
+    row.innerHTML = `
+      <img src="logo.png" alt="">
+      <div style="flex:1">
+        <div style="font-weight:700">${it.title}</div>
+        <div style="color:var(--muted)">${formatINR(it.price)} × ${it.qty}</div>
+      </div>
+      <div>
+        <button onclick="changeQty('${it.id}',1)">+</button>
+        <button onclick="changeQty('${it.id}',-1)">−</button>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+  document.getElementById('total').textContent = formatINR(CART.reduce((s,it)=>s + it.price*it.qty,0));
+}
+
+function changeQty(id,delta){
+  const it = CART.find(x=>x.id===id);
+  if(!it) return;
+  it.qty += delta;
+  if(it.qty<=0){
+    CART = CART.filter(x=>x.id!==id);
+  }
+  updateCartUI();
+}
+
+function toggleCart(){
+  const el = document.getElementById('cartModal');
+  el.style.display = (el.style.display==='block')? 'none':'block';
+}
+
+function showCartBrief(){
+  const el = document.getElementById('cartModal');
+  el.style.display = 'block';
+}
+
+function checkout(){
+  if(CART.length===0){ alert('Cart is empty'); return; }
+  const name = prompt('Enter your name');
+  const address = prompt('Enter delivery address');
+  if(!name||!address) return alert('Checkout cancelled');
+  alert('Order placed! We will contact you. Total: ' + document.getElementById('total').textContent);
+  CART = [];
+  updateCartUI();
+  toggleCart();
+}
+
+renderProducts();
+updateCartUI();
+</script>
+</body>
+</html>
